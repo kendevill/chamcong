@@ -798,8 +798,27 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 
 if ('serviceWorker' in navigator) {
+  // Có bản mới thì tự tải lại một lần để hiện ngay, không phải đóng mở tay.
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    try { sessionStorage.setItem('cc-just-updated', '1'); } catch (e) { /* bỏ qua */ }
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* mở file trực tiếp thì bỏ qua */ });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      reg.update().catch(() => { /* mất mạng thì dùng bản đã lưu */ });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => { /* bỏ qua */ });
+      });
+    }).catch(() => { /* mở file trực tiếp thì bỏ qua */ });
+    try {
+      if (sessionStorage.getItem('cc-just-updated')) {
+        sessionStorage.removeItem('cc-just-updated');
+        toast('Đã cập nhật bản mới');
+      }
+    } catch (e) { /* bỏ qua */ }
   });
 }
 
