@@ -108,11 +108,13 @@ function calculateSalary(monthDate) {
     dayOtHours: 0, nightOtHours: 0, sundayHours: 0,
     basePay: 0, dayOtPay: 0, nightOtPay: 0, nightExtraPay: 0, sundayPay: 0,
     bonus: 0, insurance: 0, union: 0, gross: 0, net: 0,
-    salaryBase: setting.base, overtimeBase: setting.overtimeBase, hourly
+    salaryBase: setting.base, overtimeBase: setting.overtimeBase, hourly, recordCount: 0
   };
   const prefix = monthKey(monthDate);
-  Object.values(data.records)
-    .filter(row => row.dateKey.startsWith(prefix))
+  const monthRows = Object.values(data.records)
+    .filter(row => row.dateKey.startsWith(prefix));
+  r.recordCount = monthRows.length;
+  monthRows
     .sort((a, b) => a.dateKey < b.dateKey ? -1 : 1)
     .forEach(row => {
       const date = parseKey(row.dateKey);
@@ -146,6 +148,9 @@ function calculateSalary(monthDate) {
   r.net = r.gross - r.insurance - r.union;
   return r;
 }
+
+/* Chưa chấm ngày nào trong tháng thì hiện 0đ thay vì lương âm do bảo hiểm trừ đủ tháng. */
+const displayNet = r => (r.recordCount === 0 ? 0 : r.net);
 
 function leaveBalance(today = new Date()) {
   if (data.leaveBalance === null || !data.leaveBalanceSetDate) return null;
@@ -252,7 +257,7 @@ function renderToday() {
 
     <div class="card salary-card">
       <div class="lab">Lương dự kiến ${monthTitle(now).toLowerCase()}</div>
-      <div class="amount">${money(salary.net)}</div>
+      <div class="amount">${money(displayNet(salary))}</div>
       <div class="meta">${num(salary.paidDays)} ngày công · OT ngày ${num(salary.dayOtHours)} giờ · OT đêm ${num(salary.nightOtHours)} giờ${salary.sundayHours ? ` · Chủ nhật ${num(salary.sundayHours)} giờ` : ''}</div>
     </div>
 
@@ -342,7 +347,7 @@ function renderCalendar() {
         <li><span class="k">Ngày công tính lương</span><span class="v">${num(salary.paidDays)} ngày</span></li>
         <li><span class="k">OT ngày / OT đêm</span><span class="v">${num(salary.dayOtHours)} / ${num(salary.nightOtHours)} giờ</span></li>
         <li><span class="k">Nghỉ phép / KL</span><span class="v">${num(salary.leaveDays)} / ${num(salary.klDays)} ngày</span></li>
-        <li class="total"><span class="k">Lương dự kiến</span><span class="v">${money(salary.net)}</span></li>
+        <li class="total"><span class="k">Lương dự kiến</span><span class="v">${money(displayNet(salary))}</span></li>
       </ul>
     </div>`;
 
@@ -456,14 +461,14 @@ function renderSalary() {
         <button id="salNext" aria-label="Tháng sau" style="background:rgba(255,255,255,.2);color:#fff">›</button>
       </div>
       <div class="lab">Lương thực nhận dự kiến</div>
-      <div class="amount">${money(r.net)}</div>
+      <div class="amount">${money(displayNet(r))}</div>
       <div class="meta">Đầu tháng lương dự kiến có thể thấp hoặc âm vì bảo hiểm tính đủ tháng, chấm đủ ngày sẽ lên dần.</div>
     </div>
     <div class="card">
       <h2>Chi tiết</h2>
       <ul class="rows">
         ${rows.map(([k, v]) => `<li><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></li>`).join('')}
-        <li class="total"><span class="k">Thực nhận dự kiến</span><span class="v">${money(r.net)}</span></li>
+        <li class="total"><span class="k">Thực nhận dự kiến</span><span class="v">${money(displayNet(r))}</span></li>
       </ul>
       <div style="height:12px"></div>
       <button class="btn btn-teal" id="btnCopySalary">Sao chép bảng lương</button>
@@ -478,7 +483,7 @@ function renderSalary() {
   $('#btnCopySalary').onclick = async () => {
     const text = [`Bảng lương ${monthTitle(salaryMonth).toLowerCase()} (dự kiến)`,
       ...rows.map(([k, v]) => `- ${k}: ${v}`),
-      `- Thực nhận dự kiến: ${money(r.net)}`].join('\n');
+      `- Thực nhận dự kiến: ${money(displayNet(r))}`].join('\n');
     try { await navigator.clipboard.writeText(text); toast('Đã sao chép bảng lương'); }
     catch (e) { toast('Máy không cho sao chép tự động'); }
   };
@@ -555,7 +560,7 @@ function renderSettings() {
 
     <div class="card">
       <h2>PhanKen Chấm Công</h2>
-      <p class="note" style="margin-top:0">Bản web PWA 1.3 · chấm công, tăng ca, phép, lễ, KL và tính lương làm 2 ca xoay 2 tuần hoặc chuyên ca ngày. Không cần tài khoản, dữ liệu không gửi đi đâu.</p>
+      <p class="note" style="margin-top:0">Bản web PWA 1.4 · chấm công, tăng ca, phép, lễ, KL và tính lương làm 2 ca xoay 2 tuần hoặc chuyên ca ngày. Không cần tài khoản, dữ liệu không gửi đi đâu.</p>
     </div>`;
 
   $('#toggleTwoShifts').addEventListener('change', e => {
