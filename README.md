@@ -7,7 +7,7 @@ Trang web PWA chấm công, tăng ca và tính lương cho anh em công ty.
 - Không tài khoản, không đăng nhập; dữ liệu lưu riêng trên điện thoại của mỗi người
 - Dùng offline được sau lần mở đầu tiên; cài vào màn hình chính như app
 
-Mở trang: https://kendevill.github.io/chamcong/
+Mở trang: https://upload.phanken.io.vn/chamcong/
 
 iPhone: mở bằng Safari → Chia sẻ → Thêm vào Màn hình chính.
 Android: mở bằng Chrome → Cài vào màn hình chính trong tab Cài đặt.
