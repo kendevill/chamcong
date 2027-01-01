@@ -352,11 +352,14 @@ function renderToday() {
 
 /* ---------- tab Lịch ---------- */
 function cellMark(day, rec) {
+  const twoShifts = data.shiftMode === 'xoay';
   if (!rec) {
     if (isShiftChangeSunday(day)) return 'đổi ca';
+    if (!twoShifts) return '';
     return shiftOf(day) === 'ngay' ? 'ngày' : 'đêm';
   }
   if (rec.type === 'lam') {
+    if (!twoShifts) return rec.overtimeHours > 0 ? `+${num(rec.overtimeHours)}` : '';
     const base = rec.shift === 'ngay' ? 'ngày' : 'đêm';
     return rec.overtimeHours > 0 ? `${base} +${num(rec.overtimeHours)}` : base;
   }
@@ -401,8 +404,8 @@ function renderCalendar() {
       <div class="cal-week"><div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div class="cn">CN</div></div>
       <div class="cal-grid">${cells}</div>
       <div class="legend">
-        <span><i style="background:var(--cc-mint)"></i>Ca ngày</span>
-        <span><i style="background:var(--cc-blue)"></i>Ca đêm</span>
+        ${data.shiftMode === 'xoay' ? `<span><i style="background:var(--cc-mint)"></i>Ca ngày</span>
+        <span><i style="background:var(--cc-blue)"></i>Ca đêm</span>` : ''}
         <span><i style="background:var(--cc-purple)"></i>Phép</span>
         <span><i style="background:var(--cc-red)"></i>Lễ</span>
         <span><i style="background:var(--cc-amber)"></i>KL</span>
