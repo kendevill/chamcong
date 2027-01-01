@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PhanKen Chấm Công</title>
+<meta name="description" content="Chấm công, tăng ca và tính lương. Dữ liệu lưu riêng trên máy của bạn.">
+<meta name="theme-color" content="#0b3b5e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chấm Công">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-top">
+    <img class="hero-icon" src="icons/icon-192.png" alt="">
+    <div>
+      <h1>PhanKen Chấm Công</h1>
+      <p id="heroDate">—</p>
+    </div>
+  </div>
+  <div class="hero-chips" id="heroChips"></div>
+</header>
+
+<main id="app">
+  <section class="tab-page" id="page-today"></section>
+  <section class="tab-page" id="page-calendar" hidden></section>
+  <section class="tab-page" id="page-salary" hidden></section>
+  <section class="tab-page" id="page-settings" hidden></section>
+</main>
+
+<nav class="tabbar" aria-label="Điều hướng">
+  <button data-tab="today" class="active"><span class="tab-ico">◷</span>Hôm nay</button>
+  <button data-tab="calendar"><span class="tab-ico">▦</span>Lịch</button>
+  <button data-tab="salary"><span class="tab-ico">₫</span>Lương</button>
+  <button data-tab="settings"><span class="tab-ico">⚙</span>Cài đặt</button>
+</nav>
+
+<div class="sheet-backdrop" id="sheetBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div id="sheetContent"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
