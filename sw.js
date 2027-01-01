@@ -1,5 +1,5 @@
-const CACHE = 'phanken-chamcong-v1.5.3';
-const FILES = ['./','./index.html','./styles.css?v=153','./app.js?v=153','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-180.png'];
+const CACHE = 'phanken-chamcong-v1.6.0';
+const FILES = ['./','./index.html','./styles.css?v=160','./app.js?v=160','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-180.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

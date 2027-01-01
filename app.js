@@ -77,11 +77,13 @@ function loadData() {
         leaveBalance: (d.leaveBalance === undefined ? null : d.leaveBalance),
         leaveBalanceSetDate: d.leaveBalanceSetDate || null,
         reminderEnabled: d.reminderEnabled !== false,
-        shiftMode: d.shiftMode === 'xoay' ? 'xoay' : 'ngay'
+        shiftMode: d.shiftMode === 'xoay' ? 'xoay' : 'ngay',
+        employeeName: d.employeeName || null,
+        employeeCard: d.employeeCard || null
       };
     }
   } catch (e) { /* dữ liệu hỏng thì bắt đầu lại */ }
-  return { records: {}, salaryHistory: [], leaveBalance: null, leaveBalanceSetDate: null, reminderEnabled: true, shiftMode: 'ngay' };
+  return { records: {}, salaryHistory: [], leaveBalance: null, leaveBalanceSetDate: null, reminderEnabled: true, shiftMode: 'ngay', employeeName: null, employeeCard: null };
 }
 let data = loadData();
 function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
@@ -106,6 +108,8 @@ function calculateSalary(monthDate) {
   const r = {
     paidDays: 0, workedDays: 0, leaveDays: 0, klDays: 0,
     dayOtHours: 0, nightOtHours: 0, sundayHours: 0,
+    sundayDayHours: 0, sundayDayPay: 0, sundayNightHours: 0, sundayNightPay: 0,
+    night150Hours: 0, night215Hours: 0, nightExtraHours: 0,
     basePay: 0, dayOtPay: 0, nightOtPay: 0, nightExtraPay: 0, sundayPay: 0,
     bonus: 0, insurance: 0, union: 0, gross: 0, net: 0,
     salaryBase: setting.base, overtimeBase: setting.overtimeBase, hourly, recordCount: 0
@@ -127,15 +131,17 @@ function calculateSalary(monthDate) {
       if (row.type !== 'lam') return;
       if (!sunday) {
         r.workedDays += 1; r.paidDays += 1;
-        if (row.shift === 'dem') r.nightExtraPay += hourly * 6 * 0.3;
+        if (row.shift === 'dem') { r.nightExtraPay += hourly * 6 * 0.3; r.nightExtraHours += 6; }
         if (ot > 0) {
-          if (row.shift === 'dem') { r.nightOtPay += nightOtPay(hourly, ot); r.nightOtHours += ot; }
+          if (row.shift === 'dem') { r.nightOtPay += nightOtPay(hourly, ot); r.nightOtHours += ot; r.night150Hours += Math.min(ot, 2); r.night215Hours += Math.max(ot - 2, 0); }
           else { r.dayOtPay += hourly * ot * 1.5; r.dayOtHours += ot; }
         }
       } else {
         const hours = ot > 0 ? ot : 11;
         r.sundayHours += hours;
         r.sundayPay += hourly * hours * (row.shift === 'dem' ? 2.8 : 2.0);
+        if (row.shift === 'dem') { r.sundayNightHours += hours; r.sundayNightPay += hourly * hours * 2.8; }
+        else { r.sundayDayHours += hours; r.sundayDayPay += hourly * hours * 2.0; }
       }
     });
   r.basePay = daily * r.paidDays;
@@ -196,6 +202,7 @@ const SVG = {
   func: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.6 3.4c-1 .5-2.2 1.6-2.9 3.1L13 15.4c-.6 1.5-1.6 2.6-3 3.2l-.9.4 1.1 2c2.4-1.1 4-2.7 5-5l3.7-8.9c.5-1.1 1.2-1.9 2-2.3l-1.3-1.4zM5.2 9.6 3.9 11l2.2 2-2.2 2 1.3 1.4 3.4-3.4-3.4-3.4zm13.6 0-3.4 3.4 3.4 3.4 1.3-1.4-2.2-2 2.2-2-1.3-1.4z"/></svg>',
   chevL: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1.8 14.8L9 12l4.8-4.8 1.4 1.4L11.8 12l3.4 3.4-1.4 1.4z"/></svg>',
   chevR: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.8 4.2L15 12l-4.8 4.8-1.4-1.4L12.2 12 8.8 8.6l1.4-1.4z"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm-3-4h11v2H6v11H4V5a2 2 0 0 1 1-2z"/></svg>'
 };
 const sectionHead = (title, subtitle, icon, chipClass) => `
@@ -521,6 +528,121 @@ function openDayEditor(date) {
   render();
 }
 
+
+/* ---------- ảnh bảng lương đỏ vàng như bot bản tin ---------- */
+function payslipCanvas(monthDate, r) {
+  const W = 1240, H = 1560;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const d = canvas.getContext('2d');
+  const m = v => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const hrs = v => `${num(v)} giờ`;
+  const name = data.employeeName || 'Nguyễn Văn A';
+  const card = data.employeeCard || 'EX0000';
+  const rr = (x, y, w, h, rad) => {
+    d.beginPath();
+    d.moveTo(x + rad, y);
+    d.arcTo(x + w, y, x + w, y + h, rad);
+    d.arcTo(x + w, y + h, x, y + h, rad);
+    d.arcTo(x, y + h, x, y, rad);
+    d.arcTo(x, y, x + w, y, rad);
+    d.closePath();
+  };
+  const font = (size, bold) => `${bold ? '700' : '400'} ${size}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+  d.fillStyle = 'rgb(255,251,240)'; d.fillRect(0, 0, W, H);
+  rr(40, 40, W - 80, H - 80, 44);
+  d.fillStyle = '#fff'; d.fill();
+  d.strokeStyle = 'rgb(230,200,150)'; d.lineWidth = 3; d.stroke();
+  d.save(); rr(40, 40, W - 80, H - 80, 44); d.clip();
+  d.fillStyle = 'rgb(150,20,30)'; d.fillRect(40, 40, W - 80, 260);
+  d.textAlign = 'center'; d.textBaseline = 'middle';
+  d.fillStyle = 'rgb(255,220,140)'; d.font = font(62, true);
+  d.fillText('BẢNG LƯƠNG', W / 2, 120);
+  d.fillStyle = 'rgb(255,235,200)'; d.font = font(40, false);
+  d.fillText(`Tháng ${monthDate.getMonth() + 1}/${monthDate.getFullYear()}`, W / 2, 200);
+  d.fillStyle = 'rgb(255,220,200)'; d.font = font(34, false);
+  d.fillText(`${name} · ${card}`, W / 2, 255);
+  [130, 1110].forEach(cx => {
+    d.beginPath(); d.arc(cx, 150, 55, 0, Math.PI * 2);
+    d.fillStyle = 'rgb(255,205,60)'; d.fill();
+    d.strokeStyle = 'rgb(240,170,30)'; d.lineWidth = 5; d.stroke();
+    d.fillStyle = 'rgb(160,90,10)'; d.font = font(64, true);
+    d.fillText('₫', cx, 152);
+  });
+  d.fillStyle = 'rgb(255,220,140)'; d.font = font(44, true);
+  [[230, 95], [1010, 95], [230, 225], [1010, 225]].forEach(([cx, cy]) => d.fillText('★', cx, cy));
+  const cards = [['Ngày công', `${num(r.paidDays)} / ${STANDARD_DAYS}`],
+    ['Tổng lương tháng', m(r.salaryBase)], ['Lương tính tăng ca', m(r.overtimeBase)]];
+  let x = 80;
+  cards.forEach(([label, value]) => {
+    rr(x, 340, 347, 135, 28);
+    d.fillStyle = 'rgb(255,248,235)'; d.fill();
+    d.strokeStyle = 'rgb(235,215,180)'; d.lineWidth = 2; d.stroke();
+    d.fillStyle = 'rgb(150,120,80)'; d.font = font(25, false);
+    d.fillText(label, x + 173, 385);
+    d.fillStyle = 'rgb(120,20,25)'; d.font = font(38, true);
+    d.fillText(value, x + 173, 440);
+    x += 367;
+  });
+  const totalOt = r.dayOtPay + r.nightOtPay + r.nightExtraPay + r.sundayPay;
+  const rows = [
+    ['Lương theo ngày công', m(r.basePay)],
+    ['Chuyên cần', m(r.bonus)],
+    [`Tăng ca ngày thường 150% · ${hrs(r.dayOtHours)}`, m(r.dayOtPay)],
+    [`Tăng ca Chủ nhật 200% · ${hrs(r.sundayDayHours)}`, m(r.sundayDayPay)],
+    [`Tăng ca đêm cộng thêm 30% · ${hrs(r.nightExtraHours)}`, m(r.nightExtraPay)],
+    [`Tăng ca đêm thường 150% · ${hrs(r.night150Hours)}`, m(r.hourly * r.night150Hours * 1.5)],
+    [`Tăng ca đêm thường 215% · ${hrs(r.night215Hours)}`, m(r.hourly * r.night215Hours * 2.15)],
+    [`Tăng ca đêm Chủ nhật 280% · ${hrs(r.sundayNightHours)}`, m(r.sundayNightPay)],
+    ['Tổng tiền tăng ca', m(totalOt)],
+    ['Bảo hiểm 10,5%', '-' + m(r.insurance)],
+    ['Công đoàn phí 0,5%', '-' + m(r.union)],
+    ['Tổng lương', m(r.gross)]
+  ];
+  let y = 545;
+  rows.forEach(([label, value]) => {
+    const bold = label.startsWith('Tổng');
+    d.textAlign = 'left';
+    d.font = font(31, bold);
+    d.fillStyle = bold ? 'rgb(120,20,25)' : 'rgb(80,70,60)';
+    d.fillText(label, 100, y);
+    d.textAlign = 'right';
+    d.font = font(31, true);
+    d.fillStyle = bold ? 'rgb(150,20,30)' : 'rgb(40,35,30)';
+    d.fillText(value, W - 100, y);
+    y += 62;
+    d.strokeStyle = 'rgb(245,235,215)'; d.lineWidth = 2;
+    d.beginPath(); d.moveTo(100, y - 10); d.lineTo(W - 100, y - 10); d.stroke();
+  });
+  rr(80, y + 15, W - 160, 160, 32);
+  d.fillStyle = 'rgb(150,20,30)'; d.fill();
+  d.textAlign = 'center';
+  d.fillStyle = 'rgb(255,220,200)'; d.font = font(34, true);
+  d.fillText('THỰC LĨNH', W / 2, y + 62);
+  d.fillStyle = 'rgb(255,220,140)'; d.font = font(72, true);
+  d.fillText(m(displayNet(r)), W / 2, y + 130);
+  d.restore();
+  return canvas;
+}
+
+async function exportPayslipImage(monthDate, r) {
+  const canvas = payslipCanvas(monthDate, r);
+  const fileName = `bang-luong-${monthKey(monthDate)}.png`;
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+  if (!blob) { toast('Máy chưa vẽ được ảnh bảng lương'); return; }
+  const file = new File([blob], fileName, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Bảng lương' }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Đã xuất ảnh bảng lương');
+}
+
 /* ---------- tab Lương ---------- */
 function renderSalary() {
   const r = calculateSalary(salaryMonth);
@@ -561,6 +683,7 @@ function renderSalary() {
           `<li class="${bold ? 'bold' : ''}"><span class="dotc" style="background:${c}"></span><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></li>`).join('')}
       </ul>
       <button class="btn btn-copy" id="btnCopySalary">${SVG.copy}<span id="copyLabel">Sao chép bảng lương</span></button>
+      <button class="btn btn-payslip" id="btnPayslip">${SVG.photo || ''}<span>Xuất ảnh bảng lương</span></button>
     </div>
     <div class="card rules">
       ${sectionHead('Quy tắc tính', 'Giữ nguyên như bot bản tin', SVG.func, 'chip-amber')}
@@ -569,6 +692,7 @@ function renderSalary() {
       <p>Bảo hiểm 10,5% và công đoàn 0,5% tính trên lương cơ bản. Đổi lương chỉ áp dụng từ tháng hiện tại trở đi.</p>
     </div>`;
 
+  $('#btnPayslip').onclick = () => exportPayslipImage(salaryMonth, r);
   $('#salPrev').onclick = () => { salaryMonth = addMonths(salaryMonth, -1); renderSalary(); };
   $('#salNext').onclick = () => { salaryMonth = addMonths(salaryMonth, 1); renderSalary(); };
   $('#btnCopySalary').onclick = async () => {
@@ -610,9 +734,27 @@ function renderSettings() {
           <span class="icon-chip chip-navy">${SVG.clock}</span>
           <div>
             <div class="name">PhanKen Chấm Công</div>
-            <div class="ver">Phiên bản 1.5 · lưu riêng trên máy này</div>
+            <div class="ver">Phiên bản 1.6 · lưu riêng trên máy này</div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3>Họ tên trên bảng lương</h3>
+      <div class="form-card">
+        <div class="form-row">
+          <span class="grow">Họ và tên</span>
+          <input id="inName" placeholder="Nguyễn Văn A" style="width:170px;text-align:right"
+            value="${esc(data.employeeName || '')}">
+        </div>
+        <div class="form-row">
+          <span class="grow">Mã thẻ</span>
+          <input id="inCard" placeholder="EX0000" style="width:120px;text-align:right"
+            value="${esc(data.employeeCard || '')}">
+        </div>
+        <button class="btn-plain" id="btnSaveName" style="font-weight:800">Lưu họ tên và mã thẻ</button>
+        <div class="form-note">Hiện trên ảnh bảng lương. Để trống thì mặc định Nguyễn Văn A · EX0000.</div>
       </div>
     </div>
 
@@ -691,6 +833,15 @@ function renderSettings() {
       </div>
     </div>`;
 
+  $('#btnSaveName').onclick = () => {
+    const name = $('#inName').value.trim();
+    const card = $('#inCard').value.trim();
+    data.employeeName = name || null;
+    data.employeeCard = card || null;
+    saveData(); renderAll();
+    toast('Đã lưu họ tên và mã thẻ cho ảnh bảng lương');
+  };
+
   $('#toggleTwoShifts').addEventListener('change', e => {
     data.shiftMode = e.target.checked ? 'xoay' : 'ngay';
     todayShiftChoice = null;
@@ -768,7 +919,9 @@ function renderSettings() {
         leaveBalance: parsed.leaveBalance === undefined ? null : parsed.leaveBalance,
         leaveBalanceSetDate: parsed.leaveBalanceSetDate || null,
         reminderEnabled: parsed.reminderEnabled !== false,
-        shiftMode: parsed.shiftMode === 'xoay' ? 'xoay' : 'ngay'
+        shiftMode: parsed.shiftMode === 'xoay' ? 'xoay' : 'ngay',
+        employeeName: parsed.employeeName || null,
+        employeeCard: parsed.employeeCard || null
       };
       saveData(); renderAll(); toast('Đã nhập dữ liệu sao lưu');
     }).catch(() => toast('File sao lưu không đúng'));
