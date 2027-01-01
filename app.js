@@ -560,7 +560,7 @@ function renderSettings() {
 
     <div class="card">
       <h2>PhanKen Chấm Công</h2>
-      <p class="note" style="margin-top:0">Bản web PWA 1.4 · chấm công, tăng ca, phép, lễ, KL và tính lương làm 2 ca xoay 2 tuần hoặc chuyên ca ngày. Không cần tài khoản, dữ liệu không gửi đi đâu.</p>
+      <p class="note" style="margin-top:0">Bản web PWA 1.4.1 · chấm công, tăng ca, phép, lễ, KL và tính lương làm 2 ca xoay 2 tuần hoặc chuyên ca ngày. Không cần tài khoản, dữ liệu không gửi đi đâu.</p>
     </div>`;
 
   $('#toggleTwoShifts').addEventListener('change', e => {
