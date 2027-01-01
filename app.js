@@ -188,7 +188,7 @@ function toast(msg) {
 const TYPE_LABEL = { lam: 'Đi làm', phep: 'Nghỉ phép', le: 'Nghỉ lễ', kl: 'Nghỉ không lương' };
 const SHIFT_LABEL = { ngay: 'Ca ngày', dem: 'Ca đêm' };
 const SVG = {
-  clock: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5h-2v6l5.2 3.1 1-1.7-4.2-2.5V7z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.6-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7z"/></svg>',
   calendar: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm12 7v10H5V9h14z"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20V10h3.5v10H4zm6.2 0V4h3.6v16h-3.6zM16.5 20v-7H20v7h-3.5z"/></svg>',
@@ -251,15 +251,17 @@ function renderToday() {
         isShiftChangeSunday(now) ? 'Hôm nay Chủ nhật nghỉ đổi ca'
           : twoShifts ? 'Một chạm, app tự nhận ca theo lịch xoay' : 'Một chạm, chuyên ca ngày',
         SVG.check, 'chip-green')}
-      <div class="seg" id="shiftSeg">
+      ${twoShifts ? `<div class="seg" id="shiftSeg">
         <button data-shift="ngay" class="${chosenShift === 'ngay' ? 'active' : ''}">Ca ngày</button>
         <button data-shift="dem" class="${chosenShift === 'dem' ? 'active' : ''}">Ca đêm</button>
-      </div>
+      </div>` : ''}
       <button class="btn ${rec && rec.type === 'lam' ? 'btn-done' : 'btn-work'}" id="btnWork">
         ${rec && rec.type === 'lam' ? SVG.check : SVG.clock}
-        ${rec && rec.type === 'lam'
-          ? `Đã chấm ${SHIFT_LABEL[chosenShift].toLowerCase()}`
-          : `Chấm ${SHIFT_LABEL[chosenShift].toLowerCase()}`}
+        ${twoShifts
+          ? (rec && rec.type === 'lam'
+            ? `Đã chấm ${SHIFT_LABEL[chosenShift].toLowerCase()}`
+            : `Chấm ${SHIFT_LABEL[chosenShift].toLowerCase()}`)
+          : (rec && rec.type === 'lam' ? 'Đã chấm công' : 'Chấm công')}
       </button>
       <div class="ot-row">
         <div>
@@ -323,7 +325,8 @@ function renderToday() {
     });
     renderAll();
   };
-  $('#shiftSeg').addEventListener('click', e => {
+  const shiftSeg = $('#shiftSeg');
+  if (shiftSeg) shiftSeg.addEventListener('click', e => {
     const btn = e.target.closest('button[data-shift]');
     if (!btn) return;
     todayShiftChoice = btn.dataset.shift;
@@ -453,11 +456,12 @@ function openDayEditor(date) {
             ${Object.keys(TYPE_LABEL).map(t =>
               `<button data-type="${t}" class="${type === t ? 'active' : ''}">${{ lam: 'Đi làm', phep: 'Nghỉ phép', le: 'Nghỉ lễ', kl: 'KL' }[t]}</button>`).join('')}
           </div>
-          ${type === 'lam' ? `
+          ${type === 'lam' && data.shiftMode === 'xoay' ? `
           <div class="seg" id="edShift">
             <button data-shift="ngay" class="${shift === 'ngay' ? 'active' : ''}">Ca ngày</button>
             <button data-shift="dem" class="${shift === 'dem' ? 'active' : ''}">Ca đêm</button>
-          </div>
+          </div>` : ''}
+          ${type === 'lam' ? `
           <div class="form-row" style="padding:12px 0 0;border-bottom:0">
             <span class="grow">${isSunday(date) ? `Giờ Chủ nhật: ${num(ot)} giờ` : `Tăng ca: ${num(ot)} giờ`}</span>
             <span class="ios-stepper">
